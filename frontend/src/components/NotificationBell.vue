@@ -1,6 +1,6 @@
 <script setup>
 import { onBeforeUnmount, onMounted } from 'vue';
-import { Bell } from '@lucide/vue';
+import { Bell, BellOff } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useNotificationStore } from '@/stores/notifications.js';
@@ -26,7 +26,7 @@ function onOpenChange(open) {
 <template>
   <Popover @update:open="onOpenChange">
     <PopoverTrigger as-child>
-      <Button variant="ghost" size="icon" class="relative" aria-label="Notifications">
+      <Button variant="ghost" size="icon" class="relative pointer-coarse:size-11" :aria-label="store.unread ? `Notifications, ${store.unread} unread` : 'Notifications'">
         <Bell />
         <span
           v-if="store.unread"
@@ -39,11 +39,17 @@ function onOpenChange(open) {
     </PopoverTrigger>
     <PopoverContent align="end" class="w-80 p-0">
       <div class="border-b px-3 py-2 text-sm font-semibold">Notifications</div>
-      <p v-if="!store.items.length" class="px-3 py-6 text-center text-sm text-muted-foreground">Nothing yet.</p>
+      <div v-if="!store.items.length" class="flex flex-col items-center gap-2 px-3 py-8 text-center text-sm text-muted-foreground">
+        <BellOff class="size-6" aria-hidden="true" />
+        You're all caught up.
+      </div>
       <ul v-else class="max-h-80 divide-y overflow-y-auto">
-        <li v-for="n in store.items" :key="n.id" class="px-3 py-2 text-sm" :class="{ 'bg-accent/60': !n.read }">
+        <li v-for="n in store.items" :key="n.id" class="flex gap-2 px-3 py-2.5 text-sm" :class="{ 'bg-accent/60': !n.read }">
+          <span class="mt-1.5 size-2 shrink-0 rounded-full" :class="n.read ? 'bg-transparent' : 'bg-primary'" aria-hidden="true" />
+          <div>
           <p>{{ n.message }}</p>
           <p class="mt-0.5 text-xs text-muted-foreground">{{ formatDateTime(n.createdAt) }}</p>
+          </div>
         </li>
       </ul>
     </PopoverContent>

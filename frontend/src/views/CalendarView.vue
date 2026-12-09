@@ -1,10 +1,12 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import { toast } from 'vue-sonner';
-import { ChevronLeft, ChevronRight, Download } from '@lucide/vue';
+import { ChevronLeft, ChevronRight, Download, LoaderCircle } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import CalendarGrid from '@/components/calendar/CalendarGrid.vue';
+import PageHeader from '@/components/PageHeader.vue';
+import StatusIcon from '@/components/StatusIcon.vue';
 import VacationDetailDialog from '@/components/VacationDetailDialog.vue';
 import { calendarApi } from '@/api/endpoints.js';
 import { errorMessage } from '@/api/http.js';
@@ -53,29 +55,42 @@ async function exportIcs() {
 </script>
 
 <template>
+  <PageHeader title="Team calendar" :subtitle="auth.isValidator ? 'Who is away, and when. Click a vacation to review it.' : 'Who is away, and when.'">
+    <Button variant="outline" class="min-h-10" @click="exportIcs"><Download /> Export .ics</Button>
+  </PageHeader>
+
   <div class="space-y-4">
     <div class="flex flex-wrap items-center gap-3">
-      <h1 class="mr-2 text-xl font-semibold" data-testid="period-title">{{ title }}</h1>
       <div class="flex items-center gap-1">
-        <Button variant="outline" size="icon-sm" aria-label="Previous" @click="safely(() => calendar.prev())"><ChevronLeft /></Button>
-        <Button variant="outline" size="sm" @click="safely(() => calendar.today())">Today</Button>
-        <Button variant="outline" size="icon-sm" aria-label="Next" @click="safely(() => calendar.next())"><ChevronRight /></Button>
+        <Button variant="outline" size="icon" class="pointer-coarse:size-11" aria-label="Previous" @click="safely(() => calendar.prev())"><ChevronLeft /></Button>
+        <Button variant="outline" class="min-h-9 pointer-coarse:min-h-11" @click="safely(() => calendar.today())">Today</Button>
+        <Button variant="outline" size="icon" class="pointer-coarse:size-11" aria-label="Next" @click="safely(() => calendar.next())"><ChevronRight /></Button>
       </div>
+      <h2 class="min-w-40 text-lg font-semibold tabular" data-testid="period-title" aria-live="polite">{{ title }}</h2>
+      <LoaderCircle v-if="calendar.loading" class="size-4 animate-spin text-muted-foreground" aria-label="Loading" />
 
       <Tabs :model-value="calendar.view" class="ml-auto" @update:model-value="(v) => safely(() => calendar.setView(v))">
         <TabsList>
-          <TabsTrigger value="month">Month</TabsTrigger>
-          <TabsTrigger value="week">Week</TabsTrigger>
+          <TabsTrigger value="month" class="min-h-9">Month</TabsTrigger>
+          <TabsTrigger value="week" class="min-h-9">Week</TabsTrigger>
         </TabsList>
       </Tabs>
-      <Button variant="outline" size="sm" @click="exportIcs"><Download /> Export .ics</Button>
     </div>
 
-    <div class="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-      <span class="flex items-center gap-1.5"><span class="inline-block h-3 w-5 rounded-sm" :class="STATUS_STYLES.APPROVED.chip" /> Approved</span>
-      <span class="flex items-center gap-1.5"><span class="inline-block h-3 w-5 rounded-sm" :class="STATUS_STYLES.PENDING.chip" /> Pending</span>
-      <span v-if="calendar.loading">Loading…</span>
-    </div>
+    <ul class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground" aria-label="Legend">
+      <li class="flex items-center gap-1.5">
+        <span class="inline-flex h-5 w-7 items-center justify-center rounded" :class="STATUS_STYLES.APPROVED.chip"><StatusIcon status="APPROVED" /></span>
+        Approved
+      </li>
+      <li class="flex items-center gap-1.5">
+        <span class="inline-flex h-5 w-7 items-center justify-center rounded" :class="STATUS_STYLES.PENDING.chip"><StatusIcon status="PENDING" /></span>
+        Pending approval
+      </li>
+      <li class="flex items-center gap-1.5">
+        <span class="flex size-5 items-center justify-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground">{{ new Date().getDate() }}</span>
+        Today
+      </li>
+    </ul>
 
     <CalendarGrid :view="calendar.view" :anchor="calendar.anchor" :vacations="calendar.vacations" @select="selected = $event" />
 

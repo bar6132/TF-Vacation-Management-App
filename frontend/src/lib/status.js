@@ -9,7 +9,7 @@ export const STATUS_STYLES = {
   APPROVED: {
     label: 'Approved',
     badge: 'border-emerald-300 bg-emerald-50 text-emerald-800',
-    chip: 'border border-emerald-700 bg-emerald-600 text-white hover:bg-emerald-700',
+    chip: 'border border-emerald-800 bg-emerald-700 text-white hover:bg-emerald-800',
   },
   REJECTED: {
     label: 'Rejected',
@@ -17,5 +17,8 @@ export const STATUS_STYLES = {
     chip: 'border border-red-300 bg-red-50 text-red-800',
   },
 };
+
+// Icons are named (not imported) so this stays a plain data module; see StatusIcon.vue.
+export const STATUS_ICONS = { PENDING: 'clock', APPROVED: 'check', REJECTED: 'x' };
 
 export const STATUS_OPTIONS = ['PENDING', 'APPROVED', 'REJECTED'];

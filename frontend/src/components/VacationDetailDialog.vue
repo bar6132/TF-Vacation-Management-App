@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { Check, TriangleAlert, X } from '@lucide/vue';
+import { Check, LoaderCircle, TriangleAlert, X } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
@@ -8,7 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import HistoryList from '@/components/HistoryList.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { vacationApi } from '@/api/endpoints.js';
-import { formatRange } from '@/lib/dates.js';
+import { formatRange, initials } from '@/lib/dates.js';
 import { useAuthStore } from '@/stores/auth.js';
 
 const props = defineProps({
@@ -60,13 +60,16 @@ function decide(decision) {
     <DialogContent v-if="vacation" class="max-h-[90vh] overflow-y-auto sm:max-w-lg">
       <DialogHeader>
         <DialogTitle class="flex items-center gap-3">
-          {{ vacation.userName }}
-          <StatusBadge :status="vacation.status" />
+          <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-semibold text-accent-foreground" aria-hidden="true">{{ initials(vacation.userName) }}</span>
+          <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {{ vacation.userName }}
+            <StatusBadge :status="vacation.status" />
+          </span>
         </DialogTitle>
         <DialogDescription>Vacation request details</DialogDescription>
       </DialogHeader>
 
-      <dl class="grid grid-cols-[110px_1fr] gap-y-2 text-sm">
+      <dl class="grid grid-cols-[120px_1fr] gap-y-2.5 rounded-lg bg-muted/50 p-3 text-sm tabular">
         <dt class="text-muted-foreground">Dates</dt>
         <dd class="font-medium">{{ formatRange(vacation.startDate, vacation.endDate) }}</dd>
         <dt class="text-muted-foreground">Number of days</dt>
@@ -100,8 +103,10 @@ function decide(decision) {
           <p v-if="showError" role="alert" class="text-sm text-destructive">A comment is required to reject a request.</p>
         </div>
         <div class="flex gap-2">
-          <Button :disabled="busy" @click="decide('approve')"><Check /> Approve</Button>
-          <Button variant="destructive" :disabled="busy" @click="decide('reject')"><X /> Reject</Button>
+          <Button class="min-h-10" :disabled="busy" @click="decide('approve')">
+            <LoaderCircle v-if="busy" class="animate-spin" /><Check v-else /> Approve
+          </Button>
+          <Button variant="destructive" class="min-h-10" :disabled="busy" @click="decide('reject')"><X /> Reject</Button>
         </div>
       </div>
     </DialogContent>

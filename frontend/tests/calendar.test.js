@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { monthWeeks, periodTitle, vacationsOnDay, visibleRange, weekDays } from '@/lib/calendar.js';
-import { addMonthsIso, startOfWeekIso } from '@/lib/dates.js';
+import { addMonthsIso, countWorkingDays, formatRange, initials, startOfWeekIso } from '@/lib/dates.js';
 
 describe('calendar math', () => {
   it('builds Monday-first weeks that cover the whole month', () => {
@@ -43,5 +43,22 @@ describe('calendar math', () => {
   it('formats titles', () => {
     expect(periodTitle('month', '2030-07-10')).toBe('July 2030');
     expect(periodTitle('week', '2030-07-10')).toContain('8 Jul');
+  });
+
+  it('counts working days like the backend (Mon-Fri only)', () => {
+    expect(countWorkingDays('2030-07-01', '2030-07-07')).toBe(5); // Mon..Sun
+    expect(countWorkingDays('2030-07-06', '2030-07-07')).toBe(0); // weekend only
+    expect(countWorkingDays('2030-07-03', '2030-07-03')).toBe(1); // one-day vacation
+  });
+
+  it('builds initials for avatars and compact calendar chips', () => {
+    expect(initials('Alice Adams')).toBe('AA');
+    expect(initials('Madonna')).toBe('M');
+    expect(initials('')).toBe('');
+  });
+
+  it('keeps each date on one line so ranges only wrap at the dash', () => {
+    expect(formatRange('2030-07-01', '2030-07-05')).toContain('1 Jul 2030 – 5 Jul 2030');
+    expect(formatRange('2030-07-01', '2030-07-01')).not.toContain('–');
   });
 });

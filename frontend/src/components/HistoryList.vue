@@ -28,8 +28,8 @@ watch(
 
 <template>
   <div>
-    <h4 class="mb-2 text-sm font-semibold">History</h4>
-    <p v-if="loading" class="text-sm text-muted-foreground">Loading…</p>
+    <h3 class="mb-2 text-sm font-semibold">History</h3>
+    <p v-if="loading" class="text-sm text-muted-foreground" role="status">Loading…</p>
     <ol v-else class="space-y-2 border-l pl-4">
       <li v-for="e in entries" :key="e.id" class="relative text-sm">
         <span class="absolute -left-[21px] top-1.5 size-2 rounded-full bg-primary" />
