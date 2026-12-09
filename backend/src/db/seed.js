@@ -38,13 +38,19 @@ async function seed() {
     const validator = byEmail['validator@example.com'];
     const [alice, bob, carol] = ['alice', 'bob', 'carol'].map((n) => byEmail[`${n}@example.com`]);
     const today = todayIso();
-    const range = (from, length) => ({ startDate: addDays(today, from), endDate: addDays(today, from + length - 1) });
+    // Demo ranges start on a Monday so they read as realistic working weeks.
+    const nextMonday = (offset) => {
+      let d = addDays(today, offset);
+      while (new Date(`${d}T00:00:00Z`).getUTCDay() !== 1) d = addDays(d, 1);
+      return d;
+    };
+    const range = (from, length) => ({ startDate: nextMonday(from), endDate: addDays(nextMonday(from), length - 1) });
 
     // Alice + Bob overlap on purpose: shows the validator's team-conflict warning.
     const demo = [
       { user: alice, ...range(10, 5), status: STATUS.APPROVED, reason: 'Family trip' },
-      { user: bob, ...range(12, 5), status: STATUS.PENDING, reason: 'Beach week' },
-      { user: carol, ...range(3, 2), status: STATUS.APPROVED, reason: 'Long weekend' },
+      { user: bob, startDate: addDays(nextMonday(10), 2), endDate: addDays(nextMonday(10), 8), status: STATUS.PENDING, reason: 'Beach week' },
+      { user: carol, ...range(3, 3), status: STATUS.APPROVED, reason: 'Long weekend' },
       { user: alice, ...range(40, 5), status: STATUS.PENDING, reason: null },
       { user: bob, ...range(25, 2), status: STATUS.REJECTED, reason: 'Concert', comment: 'Release week, please move.' },
     ];
