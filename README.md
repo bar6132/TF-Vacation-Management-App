@@ -46,8 +46,8 @@ The login page has one-click buttons that fill these in. Seeded vacations are re
 
 ## Tests
 ```bash
-cd backend  && npm test     # 62 tests, no database needed
-cd frontend && npm test     # 22 tests
+cd backend  && npm test     # 77 tests, no database needed
+cd frontend && npm test     # 28 tests
 ```
 Backend tests boot the **real app** (HTTP → event bus → handlers → rules) on an ephemeral port with in-memory repositories, so they run in ~0.3 s and need no PostgreSQL. They cover:
 - the 6 business rules, both as pure functions and end to end through the API (status codes and error codes);
@@ -105,6 +105,9 @@ Designed for a clean HR-tool feel (blue/slate palette, Fira Sans, shadcn-vue). C
 - **Feature modules** (`modules/<name>/`): `*.module.js` (handlers + routes + listeners as data), `*.repository.js` (TypeORM), `*.rules.js` (pure). `compose.js` is the single composition root; repositories are injected, which is what makes the fast in-memory tests possible.
 - **Dates are `YYYY-MM-DD` strings** end to end (`date` column, JSON, UI). No `Date` objects in business logic, so no timezone bugs; ISO strings compare correctly as text.
 - **JWT (HS256)** carries only the user id; the user is reloaded on every request, so a changed role or deleted account applies immediately. Login errors do not reveal whether an email exists.
+- **Hardening (no Express/helmet, so done by hand in `framework/app.js`):** security headers on every response (`nosniff`, `X-Frame-Options: DENY`, a locked-down CSP, `no-store`); login brute-force limit (5 failed attempts per minute per client address **and account**, counted when the attempt starts so parallel bursts cannot overshoot; then `429` + `Retry-After`; a success resets only that pair; tune with `LOGIN_MAX_FAILURES` / `LOGIN_WINDOW_SECONDS`); login does the same bcrypt work for unknown emails (no timing leak); `GET /api/health` checks the database with a 2 s timeout (`200` / `503`) for monitors.
+- **A missing, short or `.env.example` `JWT_SECRET` is never used**: the API generates a random one for that run (with a warning), so a copied placeholder cannot be used to forge tokens.
+- **Concurrency:** create, edit, cancel, approve and reject all take the same per-owner PostgreSQL advisory lock inside one transaction, so a validator's approval cannot be lost or reverted by a simultaneous edit/cancel (covered by `tests/concurrency.api.test.js`).
 - **Roles enforced twice:** coarse per-route `roles`, plus the business rule inside the handler.
 - **Calendar entries hide the private `reason`** (the whole team can read the calendar).
 - **TypeORM `EntitySchema`** instead of decorators: plain JavaScript, no build step.
@@ -113,13 +116,15 @@ Designed for a clean HR-tool feel (blue/slate palette, Fira Sans, shadcn-vue). C
 
 ## Known limitations
 - Tables are created with TypeORM `synchronize` for a one-command setup; production should use migrations.
-- JWT is stored in `localStorage` (simple, exposed to XSS); an httpOnly cookie + CSRF protection would be stronger. No refresh tokens, no login rate-limiting.
+- JWT is stored in `localStorage` (simple, exposed to XSS); an httpOnly cookie + CSRF protection would be stronger. No refresh tokens. The login rate limiter is in-memory and keyed by socket address (single process; behind a reverse proxy it would need the proxy's real client IP).
 - Public holidays are not excluded from working days; only weekends.
 - Validators do not request vacations themselves; there is no user management UI (users come from the seed).
 - Notifications are polled every 30 s (no websockets / email).
 - Half-days, multiple teams/departments and time zones are out of scope.
 - The calendar lists every person on a day (no "+N more" collapsing); very large teams would need it.
-- Frontend has unit/component tests but no browser end-to-end tests.
+- Frontend has unit/component/store tests but no browser end-to-end tests; the backend tests use in-memory repositories (the PostgreSQL repositories were verified by hand against a real database, not by automated tests).
+- "Today" (rule 3 and the calendar highlight) is the server's local date on the API and the browser's local date in the UI; around midnight, or across time zones, the form can disagree with the API by a day. A real deployment would fix one application time zone.
+- A Pending request whose start date has already passed can still be approved/rejected (deliberate: a validator may need to clear old requests).
 
 ## How I used AI
 I worked with Claude Code as a pair programmer: it researched the stack, proposed the plan (`PLAN.md`), generated the code in small steps, and I reviewed each part against the assignment. Concretely it helped with the architecture sketch, boilerplate (entities, repositories, shadcn-vue wiring), and writing tests from the rule list.
