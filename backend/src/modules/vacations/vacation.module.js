@@ -74,9 +74,14 @@ export function vacationModule({ vacations, clock, config }) {
 
   async function cancel({ user, params }, bus) {
     const id = parseId(params.id);
-    const vacation = await loadOr404(vacations, id);
-    assertOwnerCanModify(vacation, user); // rule 4
-    await vacations.remove(id);
+    // Same per-user lock as create/update/review: a concurrent approval cannot slip in between
+    // the "still Pending?" check and the delete.
+    const vacation = await vacations.runExclusive(user.id, async (repo) => {
+      const current = await loadOr404(repo, id);
+      assertOwnerCanModify(current, user); // rule 4
+      await repo.remove(id);
+      return current;
+    });
     await bus.publish(EVENTS.VACATION_CANCELLED, { vacation, actor: user });
   }
 
@@ -105,14 +110,19 @@ export function vacationModule({ vacations, clock, config }) {
     const comment = parseOptionalString(body?.comment, 'comment', 1000);
     if (nextStatus === STATUS.REJECTED) assertRejectComment(comment); // rule 5
 
-    const current = await loadOr404(vacations, id);
-    assertReviewable(current);
-    const vacation = await vacations.save({
-      ...current,
-      status: nextStatus,
-      reviewerId: user.id,
-      reviewComment: comment,
-      reviewedAt: new Date(),
+    // Lock on the request's OWNER (not the reviewer): serialises with the owner's edit/cancel and
+    // with a second validator, so the status check below cannot be stale when we write.
+    const { userId: ownerId } = await loadOr404(vacations, id);
+    const vacation = await vacations.runExclusive(ownerId, async (repo) => {
+      const current = await loadOr404(repo, id);
+      assertReviewable(current);
+      return repo.save({
+        ...current,
+        status: nextStatus,
+        reviewerId: user.id,
+        reviewComment: comment,
+        reviewedAt: new Date(),
+      });
     });
 
     await bus.publish(event, { vacation, actor: user, comment });

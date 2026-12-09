@@ -16,7 +16,7 @@ const config = {
 const silentLogger = { error() {}, warn() {}, log() {} };
 
 /** Boots the real app on an ephemeral port with in-memory repositories. */
-export async function startTestApp() {
+export async function startTestApp({ config: overrides = {}, now, checkDatabase, healthTimeoutMs } = {}) {
   const users = new MemoryUsers();
   const vacations = new MemoryVacations(users);
   const audit = new MemoryAudit();
@@ -30,7 +30,10 @@ export async function startTestApp() {
   };
 
   const app = buildApp({
-    config,
+    config: { ...config, ...overrides },
+    now,
+    checkDatabase,
+    healthTimeoutMs,
     clock: { today: () => TODAY },
     logger: silentLogger,
     repos: { users, vacations, audit, notifications },

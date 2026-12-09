@@ -53,7 +53,9 @@ export class MemoryVacations {
       .map((v) => this.#withUser(v));
 
   search = async ({ status, userId, page, pageSize }) => {
-    const all = this.rows.filter((v) => (!status || v.status === status) && (!userId || v.userId === userId));
+    const all = this.rows
+      .filter((v) => (!status || v.status === status) && (!userId || v.userId === userId))
+      .sort((a, b) => b.createdAt - a.createdAt || b.id - a.id); // same order as the real query
     const items = all.slice((page - 1) * pageSize, page * pageSize).map((v) => this.#withUser(v));
     return { items, total: all.length };
   };
@@ -83,7 +85,14 @@ export class MemoryVacations {
     this.rows = this.rows.filter((r) => r.id !== id);
   };
 
-  runExclusive = async (_userId, fn) => fn(this);
+  // Per-user mutex, like the advisory lock in PostgreSQL: lets tests prove the handlers serialise.
+  #locks = new Map();
+  runExclusive = async (userId, fn) => {
+    const previous = this.#locks.get(userId) ?? Promise.resolve();
+    const run = previous.then(() => fn(this));
+    this.#locks.set(userId, run.catch(() => {}));
+    return run;
+  };
 }
 
 export class MemoryAudit {
