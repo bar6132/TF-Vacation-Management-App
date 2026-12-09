@@ -33,5 +33,11 @@ export const useVacationStore = defineStore('vacations', () => {
     await load();
   }
 
-  return { mine, balance, loading, load, create, update, cancel };
+  function reset() {
+    mine.value = [];
+    balance.value = null;
+    loading.value = false;
+  }
+
+  return { mine, balance, loading, load, create, update, cancel, reset };
 });

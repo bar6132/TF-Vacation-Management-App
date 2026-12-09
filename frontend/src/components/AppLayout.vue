@@ -6,10 +6,8 @@ import { Button } from '@/components/ui/button';
 import NotificationBell from '@/components/NotificationBell.vue';
 import { initials } from '@/lib/dates.js';
 import { useAuthStore } from '@/stores/auth.js';
-import { useNotificationStore } from '@/stores/notifications.js';
 
 const auth = useAuthStore();
-const notifications = useNotificationStore();
 const router = useRouter();
 
 const links = computed(() => [
@@ -20,8 +18,7 @@ const links = computed(() => [
 ]);
 
 function logout() {
-  auth.logout();
-  notifications.clear();
+  auth.logout(); // also resets every per-user store
   router.push({ name: 'login' });
 }
 </script>

@@ -20,11 +20,26 @@ export const useReviewStore = defineStore('review', () => {
       if (filters.userId !== 'ALL') params.userId = filters.userId;
       const result = await vacationApi.all(params);
       if (ticket !== latest) return;
+      // The last row of the last page was just actioned: step back to the new last page.
+      const lastPage = Math.max(1, Math.ceil(result.total / filters.pageSize));
+      if (!result.items.length && filters.page > lastPage) {
+        filters.page = lastPage;
+        return load();
+      }
       items.value = result.items;
       total.value = result.total;
     } finally {
       if (ticket === latest) loading.value = false;
     }
+  }
+
+  function reset() {
+    latest++; // drop any response still in flight
+    items.value = [];
+    total.value = 0;
+    users.value = [];
+    loading.value = false;
+    Object.assign(filters, { status: 'ALL', userId: 'ALL', page: 1 });
   }
 
   async function loadUsers() {
@@ -54,5 +69,5 @@ export const useReviewStore = defineStore('review', () => {
     await load();
   };
 
-  return { items, total, users, loading, filters, load, loadUsers, setFilter, setPage, approve, reject };
+  return { items, total, users, loading, filters, load, loadUsers, setFilter, setPage, approve, reject, reset };
 });

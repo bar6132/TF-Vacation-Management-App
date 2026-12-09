@@ -47,5 +47,13 @@ export const useCalendarStore = defineStore('calendar', () => {
     await load();
   }
 
-  return { view, anchor, vacations, loading, load, next, prev, today, setView, review };
+  function reset() {
+    latest++;
+    view.value = 'month';
+    anchor.value = todayIso();
+    vacations.value = [];
+    loading.value = false;
+  }
+
+  return { view, anchor, vacations, loading, load, next, prev, today, setView, review, reset };
 });

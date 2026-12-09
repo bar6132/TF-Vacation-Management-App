@@ -1,6 +1,10 @@
 import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';
 import { authApi } from '@/api/endpoints.js';
+import { useCalendarStore } from '@/stores/calendar.js';
+import { useNotificationStore } from '@/stores/notifications.js';
+import { useReviewStore } from '@/stores/review.js';
+import { useVacationStore } from '@/stores/vacations.js';
 
 const TOKEN_KEY = 'vacation.token';
 
@@ -19,10 +23,15 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.setItem(TOKEN_KEY, result.token);
   }
 
+  /** Ends the session AND wipes every per-user store, so the next login never sees stale data. */
   function logout() {
     token.value = null;
     user.value = null;
     localStorage.removeItem(TOKEN_KEY);
+    useVacationStore().reset();
+    useReviewStore().reset();
+    useCalendarStore().reset();
+    useNotificationStore().clear();
   }
 
   /** On a page reload: verify the stored token with the server and load the user. */
@@ -30,8 +39,9 @@ export const useAuthStore = defineStore('auth', () => {
     if (!token.value || user.value) return;
     try {
       user.value = await authApi.me();
-    } catch {
-      logout();
+    } catch (err) {
+      // 401 already logged out via the HTTP interceptor; a network blip / 5xx must not drop a valid token.
+      if (err?.response?.status === 401) logout();
     }
   }
 

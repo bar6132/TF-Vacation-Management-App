@@ -29,6 +29,11 @@ const toCancel = ref(null);
 const form = ref(null);
 
 const visible = computed(() => (filter.value === 'ALL' ? store.mine : store.mine.filter((v) => v.status === filter.value)));
+// The request being edited is already counted in `remaining`, but the server ignores it when
+// re-checking the allowance, so give its days back before warning "over budget".
+const remainingForForm = computed(() =>
+  store.balance ? store.balance.remaining + (editing.value?.workingDays ?? 0) : null,
+);
 const used = computed(() => (store.balance ? store.balance.approved + store.balance.pending : 0));
 const usedPercent = computed(() => (store.balance ? Math.min(100, (used.value / store.balance.allowance) * 100) : 0));
 const counts = computed(() => ({
@@ -90,7 +95,7 @@ async function confirmCancel() {
             :vacation="editing"
             :busy="busy"
             :error="formError"
-            :remaining="store.balance?.remaining ?? null"
+            :remaining="remainingForForm"
             @submit="submit"
             @cancel="editing = null"
           />
