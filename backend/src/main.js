@@ -19,6 +19,7 @@ try {
 const m = dataSource.manager;
 const app = buildApp({
   config,
+  checkDatabase: () => dataSource.query('SELECT 1'),
   repos: {
     users: new UserRepository(m),
     vacations: new VacationRepository(m),

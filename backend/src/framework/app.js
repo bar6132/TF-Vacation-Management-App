@@ -6,8 +6,10 @@ import {
   ForbiddenError,
   NotFoundError,
   UnauthorizedError,
+  TooManyRequestsError,
   ValidationError,
 } from '../shared/errors.js';
+import { FailureLimiter } from './rate-limiter.js';
 
 const MAX_BODY_BYTES = 1_000_000;
 
@@ -29,8 +31,12 @@ export class Reply {
  * @param {object} options
  * @param {Array}  options.modules
  * @param {(token: string) => Promise<object>} options.authenticate  token -> user (throws if invalid)
+ *
+ * A route may set `rateLimit: { max, windowMs }`: once `max` attempts for the same key within the
+ * window ended in 401 (or are still running), further calls get 429 until it expires; a success
+ * resets that key. The key is the client address unless the route gives `rateLimitKey({ address, body })`.
  */
-export function createApp({ modules, authenticate, corsOrigin = '*', logger = console }) {
+export function createApp({ modules, authenticate, corsOrigin = '*', logger = console, now = Date.now }) {
   const bus = new EventBus({ logger });
   const router = new Router();
 
@@ -41,11 +47,12 @@ export function createApp({ modules, authenticate, corsOrigin = '*', logger = co
       if (!bus.hasHandler(route.request)) {
         throw new Error(`Route ${route.method} ${route.path} points to unknown request "${route.request}"`);
       }
-      router.add(route);
+      router.add(route.rateLimit ? { ...route, limiter: new FailureLimiter(route.rateLimit, now) } : route);
     }
   }
 
   async function dispatch(req, res) {
+    setSecurityHeaders(res);
     setCors(res, corsOrigin);
     if (req.method === 'OPTIONS') {
       res.writeHead(204);
@@ -59,15 +66,37 @@ export function createApp({ modules, authenticate, corsOrigin = '*', logger = co
       if (found.methodNotAllowed) throw new AppError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
 
       const { route, params } = found;
+      const { limiter } = route;
+      const hasBody = ['POST', 'PUT', 'PATCH'].includes(req.method);
+      let body;
+      let clientKey;
+      if (limiter) {
+        // The key may depend on the body (login: address + email), so rate-limited routes read it first.
+        // Never X-Forwarded-For: clients can forge it.
+        body = hasBody ? await readJson(req) : undefined;
+        const address = req.socket.remoteAddress;
+        clientKey = route.rateLimitKey ? route.rateLimitKey({ address, body }) : address;
+        const wait = limiter.attempt(clientKey);
+        if (wait) throw new TooManyRequestsError(wait);
+      }
+
       let user = null;
       if (!route.public) {
         user = await authenticateRequest(req, authenticate);
         if (route.roles && !route.roles.includes(user.role)) throw new ForbiddenError();
       }
 
-      const body = ['POST', 'PUT', 'PATCH'].includes(req.method) ? await readJson(req) : undefined;
+      if (hasBody && body === undefined) body = await readJson(req);
       const query = Object.fromEntries(url.searchParams);
-      const result = await bus.request(route.request, { params, query, body, user });
+      let result;
+      try {
+        result = await bus.request(route.request, { params, query, body, user });
+      } catch (err) {
+        // The attempt was counted on entry; only a 401 (bad credentials) keeps it counted.
+        if (limiter && err.status !== 401) limiter.release(clientKey);
+        throw err;
+      }
+      limiter?.reset(clientKey);
       send(res, result, route.status ?? 200);
     } catch (err) {
       sendError(res, err, logger);
@@ -107,6 +136,15 @@ async function readJson(req) {
   }
 }
 
+/** Baseline hardening headers (the API serves JSON/ICS only, so a locked-down CSP is safe). */
+function setSecurityHeaders(res) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+  res.setHeader('Cache-Control', 'no-store');
+}
+
 function setCors(res, origin) {
   res.setHeader('Access-Control-Allow-Origin', origin);
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
@@ -138,6 +176,9 @@ function sendError(res, err, logger) {
       ...(known && err.details ? { details: err.details } : {}),
     },
   };
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    ...(known ? err.headers : {}),
+  });
   res.end(JSON.stringify(payload));
 }

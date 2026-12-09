@@ -39,6 +39,13 @@ export class ConflictError extends AppError {
   }
 }
 
+export class TooManyRequestsError extends AppError {
+  constructor(retryAfterSeconds) {
+    super(429, 'TOO_MANY_REQUESTS', `Too many failed attempts. Try again in ${retryAfterSeconds}s.`);
+    this.headers = { 'Retry-After': String(retryAfterSeconds) };
+  }
+}
+
 /** A business rule was violated (request is well formed, but not allowed). */
 export class RuleError extends AppError {
   constructor(code, message, details) {

@@ -23,7 +23,11 @@ export class Router {
       pathExists = true;
       if (route.method !== method) continue;
       const params = {};
-      route.keys.forEach((key, i) => (params[key] = decodeURIComponent(m[i + 1])));
+      try {
+        route.keys.forEach((key, i) => (params[key] = decodeURIComponent(m[i + 1])));
+      } catch {
+        return null; // malformed %-encoding (e.g. "/api/x/%E0%A4%A") -> 404, not a crash
+      }
       return { route, params };
     }
     return pathExists ? { methodNotAllowed: true } : null;
