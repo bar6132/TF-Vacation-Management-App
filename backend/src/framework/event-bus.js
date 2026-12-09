@@ -1,16 +1,22 @@
+import { EventEmitter } from 'node:events';
+
 /**
- * Event bus: the heart of the backend.
+ * Event bus: the heart of the backend, built on Node's own `events` module.
  *
  * Two kinds of messages flow through it:
  *  - requests ("vacation.create"): exactly ONE handler answers, caller awaits the result.
  *    The HTTP layer turns every route into a request.
  *  - events ("vacation.approved"): facts that already happened. ANY number of
- *    listeners react (audit trail, notifications...). A failing listener is logged
- *    and never breaks the request that published the event.
+ *    listeners (registered on a Node EventEmitter) react: audit trail, notifications...
+ *
+ * Why not just `emitter.emit()`? It calls listeners synchronously and ignores their
+ * promises, so a failing async listener would become an unhandled rejection and the
+ * caller could not wait for it. `publish()` awaits each listener in order and isolates
+ * failures: a broken listener is logged and never breaks the request that published.
  */
 export class EventBus {
   #handlers = new Map();
-  #listeners = new Map();
+  #emitter = new EventEmitter();
 
   constructor({ logger = console } = {}) {
     this.logger = logger;
@@ -24,9 +30,7 @@ export class EventBus {
 
   /** Subscribe to a domain event. */
   on(event, listener) {
-    const list = this.#listeners.get(event) ?? [];
-    list.push(listener);
-    this.#listeners.set(event, list);
+    this.#emitter.on(event, listener);
   }
 
   async request(name, message) {
@@ -36,7 +40,7 @@ export class EventBus {
   }
 
   async publish(event, payload) {
-    for (const listener of this.#listeners.get(event) ?? []) {
+    for (const listener of this.#emitter.listeners(event)) {
       try {
         await listener(payload, this);
       } catch (err) {
