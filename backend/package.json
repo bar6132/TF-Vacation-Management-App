@@ -1,0 +1,23 @@
+{
+  "name": "vacation-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Vacation Management API - event-driven Node.js (no Express), TypeORM, PostgreSQL",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/main.js",
+    "dev": "node --watch --env-file-if-exists=.env src/main.js",
+    "db:create": "node --env-file-if-exists=.env src/db/create-database.js",
+    "seed": "node --env-file-if-exists=.env src/db/seed.js",
+    "setup": "npm run db:create && npm run seed",
+    "test": "node --test \"tests/**/*.test.js\""
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.13.0",
+    "reflect-metadata": "^0.2.2",
+    "typeorm": "^0.3.20"
+  }
+}
