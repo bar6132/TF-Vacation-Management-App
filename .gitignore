@@ -1,6 +1,46 @@
+# --- dependencies & build output ---
 node_modules/
 dist/
+build/
+coverage/
+.vite/
+*.tsbuildinfo
+
+# --- secrets: NEVER commit (only .env.example is tracked) ---
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.sqlite
+*.sql.gz
+*.dump
+
+# --- logs & temp ---
 *.log
-.DS_Store
+npm-debug.log*
+*.tmp
+*.bak
+tmp/
+temp/
+
+# --- test / tooling artifacts ---
+test-results/
+playwright-report/
+.nyc_output/
 graphify-out/
+
+# --- editors, OS, local assistant settings ---
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+.claude/
+
+# --- the employer's assignment text: kept locally, not published in the repo ---
+Home-assignment-*.txt
