@@ -1,5 +1,7 @@
 # Vacation Management App — Plan
 
+> Written before coding; updated after the build so it matches what exists. Status: **built and tested** (backend 79 tests, frontend 28). Open items are only the ones in section 9.
+
 ## 1. Facts from assignment
 - Roles: Requester, Validator. JWT login mandatory, no anonymous page.
 - Stack: Vue 3 + Router + Pinia + Axios, shadcn-vue + Tailwind. Node.js backend on **Common Event Framework, no Express**. PostgreSQL + TypeORM. **No Docker, no Command pattern.**
@@ -10,11 +12,11 @@
 ## 2. Risks / delay spots
 | Risk | Plan |
 |---|---|
-| "Common Event Framework" is not a public lib (searched: nothing) | Build tiny in-house event framework on `node:http` + `EventEmitter`. Document as decision. **Ask recruiter to confirm.** |
+| "Common Event Framework" is not a public lib (searched: nothing) | Build tiny in-house event framework on `node:http` + `EventEmitter`. Document as decision. Decided NOT to ask the recruiter; the interpretation is stated in the README. |
 | Local Postgres needs password | `.env` + `.env.example`; `npm run db:create` script creates DB |
 | shadcn-vue CLI is interactive / needs network | Pre-write `components.json`, add components by CLI flags |
 | Date/timezone bugs | Dates are plain `YYYY-MM-DD` strings (`date` column), never `Date` objects |
-| Overlap rule race | Check inside a transaction |
+| Overlap rule race | Check inside a transaction holding a per-user PostgreSQL advisory lock (also used by edit / cancel / approve / reject) |
 | Calendar is biggest UI piece | Hand-built month grid + week view, no calendar lib |
 | Tests needing DB are slow/flaky | Rules are pure functions; service tested with in-memory repo; `node:test`, zero deps |
 
@@ -32,7 +34,8 @@ HTTP (node:http) → Router → EventBus.request("vacation.create", ctx)
                       listeners: audit log, notifications (decoupled from handler)
 ```
 - `framework/` : `EventBus` (request/response + domain events), `Router`, `Server`, middleware (auth, roles, errors).
-- `modules/<name>/` : `*.entity.js`, `*.handlers.js`, `*.routes.js`, `*.rules.js` (pure).
+- `modules/<name>/` : `*.module.js` (handlers + listeners + routes as data), `*.repository.js` (TypeORM), `*.rules.js` (pure), `*.dto.js`. `compose.js` wires repositories into modules. Entities live in `db/entities.js`.
+- `framework/` also holds `rate-limiter.js` (login brute-force limit).
 - JS ESM, TypeORM `EntitySchema` (no decorators, no build step).
 
 Frontend: `views/`, `components/ui` (shadcn-vue), `components/calendar`, `stores/` (Pinia: auth, vacations, calendar), `api/` (Axios + JWT interceptor), router guards by role.
@@ -45,6 +48,8 @@ GET /api/vacations            (validator: status, user, page, pageSize)
 POST /api/vacations/:id/approve|reject  (validator, reject needs comment)
 GET /api/calendar?from=&to=   (both roles, no Rejected)
 GET /api/users                (validator filter list)
+GET /api/vacations/balance · /:id/conflicts · /:id/history · /api/calendar/export
+GET /api/notifications · POST /api/notifications/read-all · GET /api/health
 ```
 
 ## 6. Business rules (backend, tested)
@@ -72,4 +77,10 @@ GET /api/users                (validator filter list)
 12. README (install, tests, features, decisions, limits, AI usage + correction example)
 
 ## 9. Done checklist
-Fresh clone → `npm i` → `npm start` both folders works · login required everywhere · tests green · README complete · emails sent.
+- [x] Fresh clone → `npm i` → `npm start` both folders works (port override documented)
+- [x] Login required everywhere · roles enforced · 6 rules · calendar · 5 features
+- [x] Tests green (backend 79, frontend 28) · accessibility audit 0 violations · attack simulation 139/139
+- [x] README complete (except the personal AI-correction example below)
+- [ ] Add own "AI corrected" example at the end of the README
+- [ ] Create GitHub/Bitbucket repo, push, share access
+- [ ] Send "started" and "finished" emails

@@ -10,8 +10,9 @@ Web app to manage vacation requests with two roles: **Requester** (submits and f
 | Tests | `node:test` (backend), Vitest (frontend) |
 
 ```
-/backend    Node.js API        (own package.json)
-/frontend   Vue 3 application  (own package.json)
+/backend       Node.js API        (own package.json)
+/frontend      Vue 3 application  (own package.json)
+/screenshots   UI screenshots + project-tour.html (open it in a browser: every file, workflow and decision explained)
 ```
 
 ## Install and run
@@ -22,7 +23,7 @@ Requirements: Node.js 20+ (built on 24), a running PostgreSQL (no Docker needed)
 ```bash
 cd backend
 npm install
-cp .env.example .env        # then set DB_PASSWORD (and DB_USER / DB_HOST if different)
+cp .env.example .env        # (Windows cmd: copy .env.example .env) then set DB_PASSWORD, and a long random JWT_SECRET
 npm run setup               # creates the database, the tables and the demo data
 npm start                   # API on http://localhost:3000   (npm run dev = auto-reload)
 ```
@@ -34,7 +35,7 @@ cd frontend
 npm install
 npm start                   # http://localhost:5173  (Vite proxies /api to :3000)
 ```
-If the API runs elsewhere: `VITE_API_PROXY=http://host:port npm start`.
+If port 3000 is taken, start the API with `PORT=3100 npm start` and the frontend with `VITE_API_PROXY=http://localhost:3100 npm start` (same for any host/port).
 
 ### Demo accounts (password for all: `Password123!`)
 | Role | Email |
@@ -46,7 +47,7 @@ The login page has one-click buttons that fill these in. Seeded vacations are re
 
 ## Tests
 ```bash
-cd backend  && npm test     # 77 tests, no database needed
+cd backend  && npm test     # 79 tests, no database needed
 cd frontend && npm test     # 28 tests
 ```
 Backend tests boot the **real app** (HTTP → event bus → handlers → rules) on an ephemeral port with in-memory repositories, so they run in ~0.3 s and need no PostgreSQL. They cover:
@@ -54,7 +55,9 @@ Backend tests boot the **real app** (HTTP → event bus → handlers → rules) 
 - authentication: login, wall on every endpoint, forged / expired / unknown-user tokens;
 - the team calendar endpoint (range filter, Rejected hidden, role access);
 - the 5 extra features;
-- the framework itself (event bus, router).
+- the framework itself (event bus, router);
+- hardening: security headers, login rate limit (per account, parallel bursts), health check, hostile ids / paging / oversized bodies;
+- concurrency: parallel approve-vs-reject, cancel-vs-approve and edit-vs-approve.
 
 Frontend tests cover calendar math, the route guard (login wall + role pages) and the request form (validation, working-day preview, balance warning).
 
@@ -80,8 +83,9 @@ POST /api/vacations/:id/approve | /reject    (validator; reject needs {comment})
 GET  /api/vacations/:id/conflicts | /history
 GET  /api/calendar?from=&to=      GET /api/calendar/export?from=&to=   (.ics)
 GET  /api/users                   GET /api/notifications   POST /api/notifications/read-all
+GET  /api/health                  (public: 200 / 503, no details)
 ```
-Errors: `{ "error": { "code": "OVERLAPPING_REQUEST", "message": "…" } }` with 400 / 401 / 403 / 404 / 409 / 422.
+Errors: `{ "error": { "code": "OVERLAPPING_REQUEST", "message": "…" } }` with 400 (bad input) / 401 / 403 / 404 / 409 (conflict, e.g. overlap) / 413 (body > 1 MB) / 422 (business rule) / 429 (too many failed logins) / 503 (database down).
 
 ## My 5 extra features
 | # | Feature | What | Why | Try it |
@@ -114,9 +118,23 @@ Designed for a clean HR-tool feel (blue/slate palette, Fira Sans, shadcn-vue). C
 - **Frontend:** one Pinia store per concern (`auth`, `vacations`, `review`, `calendar`, `notifications`), an Axios instance with token/401 interceptors, global router guard for the login wall and role pages. The calendar grid is hand-built (no calendar library) — month and week views share one component.
 - **Validation is mirrored** in the browser for instant feedback, but the backend is the authority.
 
+## Security
+What protects the app, and how it was checked.
+- **Login wall:** every route except `POST /api/auth/login` and `GET /api/health` needs a valid token; roles are enforced per route and again inside approve/reject; owners-only checks on edit, cancel and history; notifications are scoped to the caller; the calendar never exposes `reason` or review comments.
+- **Passwords and tokens:** bcrypt hashes (never returned by any endpoint); JWT HS256 with the algorithm pinned; a weak or placeholder `JWT_SECRET` is replaced by a random one; the user is re-read on every request.
+- **Input:** ids and paging are strict digits within PostgreSQL's integer range; dates are validated; text fields are length-capped; JSON bodies are capped at 1 MB (413); mass assignment is impossible (handlers read named fields only); every query goes through TypeORM's parameter binding (the advisory lock call is parameterised too).
+- **Brute force and abuse:** login limited to 5 failed tries per minute per address + account; identical work for unknown and known emails; CORS allows only the configured origin; security headers on every response; no stack traces or server banner in responses.
+- **Secrets:** `backend/.env` is git-ignored (only `.env.example` is tracked); nothing secret exists in the git history (searched).
+
+**How it was verified:** the automated tests above; an independent code review and security review (all confirmed findings fixed: rate-limit bypass, approve/cancel race, public JWT secret, login timing, stale data after logout, ...); and a hands-on attack simulation of **139 checks** against the running API and a real PostgreSQL: forged / `alg:none` / expired / tampered tokens, role escalation and cross-user access, mass assignment, prototype pollution, SQL injection through body, query and path, malformed and smuggled HTTP, oversized bodies, 12 parallel double-submits (exactly one wins), brute force and login timing, CORS, plus a stored XSS payload opened in the real browser UI (rendered as text, nothing executed). That run found two real bugs (a 500 on integer-overflow ids/page numbers and a kept-open connection after an oversized body); both are fixed and covered by tests.
+
+**Dependency audit (`npm audit`):** frontend runtime packages 0 issues (5 moderate in dev-only build tooling); backend 3 moderate advisories in `glob`/`minimatch`, pulled in by TypeORM 0.3.x. They are not reachable here (the app passes `EntitySchema` objects and never lets TypeORM glob files or user-controlled patterns); the only automatic fix is a breaking TypeORM 1.x upgrade, so it is left as is.
+
 ## Known limitations
 - Tables are created with TypeORM `synchronize` for a one-command setup; production should use migrations.
 - JWT is stored in `localStorage` (simple, exposed to XSS); an httpOnly cookie + CSRF protection would be stronger. No refresh tokens. The login rate limiter is in-memory and keyed by socket address (single process; behind a reverse proxy it would need the proxy's real client IP).
+- Deploy behind HTTPS (the app sets no HSTS) and add a Content-Security-Policy on the page that serves the frontend; the dev server sets none.
+- No password change / reset, MFA or account lock-out screen (users come from the seed; all demo accounts share one demo password, which must not be used outside a demo).
 - Public holidays are not excluded from working days; only weekends.
 - Validators do not request vacations themselves; there is no user management UI (users come from the seed).
 - Notifications are polled every 30 s (no websockets / email).
