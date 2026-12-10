@@ -155,4 +155,6 @@ I used Claude Code as a pair programmer.
 
 - **Missing production basics:** I asked what was still missing for a safe app. That led to the login rate limit, security headers and a health check.
 - **Its own mistakes, found by checks:** a generated shadcn import that didn't build, a race condition on approve and cancel, and a public placeholder JWT secret. The build, the reviews and an attack simulation caught them.
+- **Express alternatives:** I asked what the options were besides Express on Node and chose to stay on plain `node:http` rather than adopt another framework.
+- **Untested UI:** the AI had built the UI without ever running it. I asked for real browser testing with screenshots, which found mobile overflow, low-contrast text and demo data landing on weekends.
 - **Event bus:** its first version was a hand-written listener registry. I pointed to Node's `events` docs, and we rebuilt the bus on `EventEmitter`. We kept our own async `publish()`, because plain `emit()` ignores async listeners and swallows their errors.
