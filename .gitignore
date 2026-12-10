@@ -44,3 +44,6 @@ desktop.ini
 
 # --- the employer's assignment text: kept locally, not published in the repo ---
 Home-assignment-*.txt
+
+# --- local-only material: UI screenshots and the interactive project tour ---
+screenshots/
