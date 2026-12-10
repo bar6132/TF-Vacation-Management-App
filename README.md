@@ -144,10 +144,15 @@ What protects the app, and how it was checked.
 - A Pending request whose start date has already passed can still be approved/rejected (deliberate: a validator may need to clear old requests).
 
 ## How I used AI
-I worked with Claude Code as a pair programmer: it researched the stack, proposed the plan (`PLAN.md`), generated the code in small steps, and I reviewed each part against the assignment. Concretely it helped with the architecture sketch, boilerplate (entities, repositories, shadcn-vue wiring), and writing tests from the rule list.
 
-**Example where the AI was wrong and was corrected:**
-1. The shadcn-vue CLI generated components importing `from "cn"` and expected a `@lucide/vue` icon package; neither resolved in a plain Vite project. The build was run, the failure spotted, and the imports were repointed to `@/lib/utils` (with the right icon package installed) before committing.
-2. The "Common Event Framework" was assumed to be a known library. A web search found nothing, so instead of inventing a fake package name the framework was built in-house and the assumption documented above.
+I used Claude Code as a pair programmer.
 
-> _Add your own example here before submitting — a bug or wrong suggestion you personally caught._
+- **Planning and setup:** I had it read the assignment and flag risks before any code was written. It produced the plan in `PLAN.md`.
+- **Implementation:** it wrote the code in small steps, and I checked each step against the assignment.
+- **Testing and QA:** I asked for real browser testing with screenshots, a UI/UX pass, an accessibility audit, and independent code and security reviews. I then decided which findings to fix.
+
+### Where I corrected the AI
+
+- **Missing production basics:** I asked what was still missing for a safe app. That led to the login rate limit, security headers and a health check.
+- **Its own mistakes, found by checks:** a generated shadcn import that didn't build, a race condition on approve and cancel, and a public placeholder JWT secret. The build, the reviews and an attack simulation caught them.
+- **Event bus:** its first version was a hand-written listener registry. I pointed to Node's `events` docs, and we rebuilt the bus on `EventEmitter`. We kept our own async `publish()`, because plain `emit()` ignores async listeners and swallows their errors.
