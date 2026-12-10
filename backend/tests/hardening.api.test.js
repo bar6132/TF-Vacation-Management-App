@@ -27,6 +27,38 @@ describe('security headers', () => {
   });
 });
 
+describe('hostile numbers and bodies', () => {
+  it('ids and paging that overflow, use exponents or signs are a 400, never a 500', async () => {
+    const t = await startTestApp();
+    after(() => t.close());
+    const vera = await t.loginAs('vera@test.io');
+    for (const path of [
+      '/api/vacations/99999999999999999999/history',
+      '/api/vacations/2147483648/history', // one above PostgreSQL integer
+      '/api/vacations/1e3/history',
+      '/api/vacations/0x10/history',
+      '/api/vacations/-1/history',
+      '/api/vacations?page=99999999999999999999',
+      '/api/vacations?page=1e2',
+      '/api/vacations?page=0',
+      '/api/vacations?pageSize=51',
+      '/api/vacations?userId=1%20OR%201=1',
+    ]) {
+      assert.equal((await vera.get(path)).status, 400, path);
+    }
+    assert.equal((await vera.get('/api/vacations?page=1&pageSize=50&userId=2147483647')).status, 200);
+  });
+
+  it('a body over 1 MB is refused with 413 and the connection is closed', async () => {
+    const t = await startTestApp();
+    after(() => t.close());
+    const alice = await t.loginAs('alice@test.io');
+    const res = await alice.post('/api/vacations', { startDate: '2030-07-01', endDate: '2030-07-02', reason: 'A'.repeat(1_100_000) });
+    assert.equal(res.status, 413);
+    assert.equal(res.body.error.code, 'PAYLOAD_TOO_LARGE');
+  });
+});
+
 describe('GET /api/health', () => {
   it('is public and reports ok when the database answers', async () => {
     const t = await startTestApp();

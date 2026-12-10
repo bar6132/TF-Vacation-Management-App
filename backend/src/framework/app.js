@@ -6,6 +6,7 @@ import {
   ForbiddenError,
   NotFoundError,
   UnauthorizedError,
+  PayloadTooLargeError,
   TooManyRequestsError,
   ValidationError,
 } from '../shared/errors.js';
@@ -125,7 +126,7 @@ async function readJson(req) {
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_BODY_BYTES) throw new ValidationError('Request body too large');
+    if (size > MAX_BODY_BYTES) throw new PayloadTooLargeError();
     chunks.push(chunk);
   }
   if (size === 0) return {};

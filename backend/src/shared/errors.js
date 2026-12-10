@@ -39,6 +39,14 @@ export class ConflictError extends AppError {
   }
 }
 
+export class PayloadTooLargeError extends AppError {
+  constructor() {
+    super(413, 'PAYLOAD_TOO_LARGE', 'Request body too large');
+    // The rest of the upload is never read, so do not reuse this connection.
+    this.headers = { Connection: 'close' };
+  }
+}
+
 export class TooManyRequestsError extends AppError {
   constructor(retryAfterSeconds) {
     super(429, 'TOO_MANY_REQUESTS', `Too many failed attempts. Try again in ${retryAfterSeconds}s.`);
